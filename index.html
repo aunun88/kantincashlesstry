@@ -1,0 +1,910 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SmartCanteen POS - Kantin Cashless Kartu Siswa</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <!-- HTML5-QRCode untuk Scan Barcode/QR via Kamera HP/Laptop -->
+  <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+  <!-- JsBarcode untuk Generate Kartu Barcode Siswa -->
+  <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    /* Custom scrollbar rapi */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Top Navigation Bar -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-md shadow-emerald-200">
+          <i data-lucide="scan-barcode" class="w-6 h-6"></i>
+        </div>
+        <div>
+          <h1 class="font-bold text-lg text-slate-900 leading-tight">SmartCanteen</h1>
+          <p class="text-xs text-slate-500 flex items-center gap-1.5">
+            <span id="connection-dot" class="w-2 h-2 rounded-full bg-amber-500 inline-block"></span>
+            <span id="connection-label">Mode Simulasi Lokal</span>
+          </p>
+        </div>
+      </div>
+
+      <!-- Navigation Tabs -->
+      <nav class="hidden md:flex items-center bg-slate-100 p-1 rounded-xl">
+        <button onclick="switchTab('kasir')" id="nav-kasir" class="tab-btn px-4 py-2 rounded-lg text-sm font-semibold bg-white text-emerald-700 shadow-sm transition-all flex items-center gap-2">
+          <i data-lucide="shopping-cart" class="w-4 h-4"></i> Kasir POS
+        </button>
+        <button onclick="switchTab('topup')" id="nav-topup" class="tab-btn px-4 py-2 rounded-lg text-sm font-medium text-slate-600 hover:text-slate-900 transition-all flex items-center gap-2">
+          <i data-lucide="wallet" class="w-4 h-4"></i> Top-Up & Cek Saldo
+        </button>
+        <button onclick="switchTab('kartu')" id="nav-kartu" class="tab-btn px-4 py-2 rounded-lg text-sm font-medium text-slate-600 hover:text-slate-900 transition-all flex items-center gap-2">
+          <i data-lucide="id-card" class="w-4 h-4"></i> Kartu Siswa
+        </button>
+        <button onclick="switchTab('riwayat')" id="nav-riwayat" class="tab-btn px-4 py-2 rounded-lg text-sm font-medium text-slate-600 hover:text-slate-900 transition-all flex items-center gap-2">
+          <i data-lucide="history" class="w-4 h-4"></i> Riwayat
+        </button>
+      </nav>
+
+      <!-- Settings & Sync Buttons -->
+      <div class="flex items-center gap-2">
+        <button onclick="syncData()" title="Sinkronisasi Ulang Data" class="p-2.5 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-600 transition-colors">
+          <i data-lucide="refresh-cw" id="sync-icon" class="w-4 h-4"></i>
+        </button>
+        <button onclick="openSettingsModal()" class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-medium flex items-center gap-2 transition-colors shadow-sm">
+          <i data-lucide="settings" class="w-4 h-4"></i>
+          <span class="hidden sm:inline">API Spreadsheet</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Mobile Bottom-ish Tab Bar -->
+    <div class="flex md:hidden border-t border-slate-100 bg-white px-2 py-1.5 justify-around">
+      <button onclick="switchTab('kasir')" id="mnav-kasir" class="mtab-btn flex-1 py-1.5 rounded-lg text-xs font-semibold text-emerald-700 bg-emerald-50 flex flex-col items-center gap-1">
+        <i data-lucide="shopping-cart" class="w-4 h-4"></i> Kasir
+      </button>
+      <button onclick="switchTab('topup')" id="mnav-topup" class="mtab-btn flex-1 py-1.5 rounded-lg text-xs font-medium text-slate-500 flex flex-col items-center gap-1">
+        <i data-lucide="wallet" class="w-4 h-4"></i> Top-Up
+      </button>
+      <button onclick="switchTab('kartu')" id="mnav-kartu" class="mtab-btn flex-1 py-1.5 rounded-lg text-xs font-medium text-slate-500 flex flex-col items-center gap-1">
+        <i data-lucide="id-card" class="w-4 h-4"></i> Kartu
+      </button>
+      <button onclick="switchTab('riwayat')" id="mnav-riwayat" class="mtab-btn flex-1 py-1.5 rounded-lg text-xs font-medium text-slate-500 flex flex-col items-center gap-1">
+        <i data-lucide="history" class="w-4 h-4"></i> Riwayat
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Content Area -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+    <!-- ==================== TAB 1: KASIR POS ==================== -->
+    <section id="view-kasir" class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <!-- Kiri: Katalog Produk Kantin -->
+      <div class="lg:col-span-7 xl:col-span-8 flex flex-col gap-4">
+        <!-- Filter & Pencarian -->
+        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row gap-3 justify-between items-center">
+          <div class="relative w-full sm:w-64">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+            <input type="text" id="search-produk" oninput="renderProduk()" placeholder="Cari menu kantin..." class="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+          </div>
+          <div class="flex items-center gap-1.5 w-full sm:w-auto overflow-x-auto pb-1 sm:pb-0" id="kategori-filters">
+            <button onclick="setKategori('Semua')" class="kat-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 text-white">Semua</button>
+            <button onclick="setKategori('Makanan')" class="kat-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 text-slate-600 hover:bg-slate-200">Makanan</button>
+            <button onclick="setKategori('Minuman')" class="kat-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 text-slate-600 hover:bg-slate-200">Minuman</button>
+            <button onclick="setKategori('Snack')" class="kat-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 text-slate-600 hover:bg-slate-200">Snack</button>
+          </div>
+        </div>
+
+        <!-- Grid Produk -->
+        <div id="produk-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-3.5">
+          <!-- Diisi via JavaScript -->
+        </div>
+      </div>
+
+      <!-- Kanan: Keranjang & Pembayaran Scan Barcode -->
+      <div class="lg:col-span-5 xl:col-span-4">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sticky top-24 flex flex-col gap-4">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+            <h2 class="font-bold text-slate-900 flex items-center gap-2">
+              <i data-lucide="shopping-bag" class="w-5 h-5 text-emerald-600"></i> Keranjang Belanja
+            </h2>
+            <button onclick="clearCart()" class="text-xs text-rose-600 hover:underline font-medium">Kosongkan</button>
+          </div>
+
+          <!-- List Item Keranjang -->
+          <div id="cart-items" class="flex flex-col gap-2.5 max-h-64 overflow-y-auto pr-1">
+            <div class="text-center py-8 text-slate-400 text-sm">
+              Belum ada item dipilih
+            </div>
+          </div>
+
+          <!-- Total & Tombol Checkout -->
+          <div class="border-t border-slate-100 pt-4 flex flex-col gap-3">
+            <div class="flex justify-between items-center">
+              <span class="text-sm text-slate-500">Total Tagihan</span>
+              <span id="cart-total" class="text-2xl font-extrabold text-slate-900">Rp 0</span>
+            </div>
+
+            <button onclick="openCheckoutModal()" id="btn-checkout" disabled class="w-full py-3.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-200 disabled:text-slate-400 text-white font-bold text-sm shadow-lg shadow-emerald-200/60 disabled:shadow-none transition-all flex items-center justify-center gap-2 cursor-pointer disabled:cursor-not-allowed">
+              <i data-lucide="scan-line" class="w-5 h-5"></i>
+              Bayar dengan Kartu Siswa
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: TOP-UP & CEK SALDO ==================== -->
+    <section id="view-topup" class="hidden max-w-2xl mx-auto">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 flex flex-col gap-6">
+        <div>
+          <h2 class="text-xl font-bold text-slate-900">Top-Up & Cek Saldo Siswa</h2>
+          <p class="text-sm text-slate-500 mt-1">Scan barcode kartu siswa atau ketik NIS untuk memeriksa saldo dan melakukan pengisian ulang.</p>
+        </div>
+
+        <!-- Input NIS + Tombol Kamera -->
+        <div class="flex flex-col sm:flex-row gap-2">
+          <div class="relative flex-1">
+            <i data-lucide="user-check" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+            <input type="text" id="topup-nis-input" oninput="lookupSiswaTopup()" placeholder="Scan / Ketik NIS Siswa (cth: 2026001)..." class="w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500">
+          </div>
+          <button onclick="startCameraScanner('topup')" class="px-4 py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors">
+            <i data-lucide="camera" class="w-4 h-4"></i> Scan Kamera
+          </button>
+        </div>
+
+        <!-- Area Kamera Scanner Top-Up -->
+        <div id="topup-scanner-box" class="hidden rounded-xl overflow-hidden border border-slate-200 bg-black relative">
+          <div id="reader-topup" class="w-full"></div>
+          <button onclick="stopCameraScanner()" class="absolute top-3 right-3 z-10 px-3 py-1.5 bg-rose-600 text-white text-xs font-semibold rounded-lg shadow">Tutup Kamera</button>
+        </div>
+
+        <!-- Info Kartu Siswa Ditemukan -->
+        <div id="topup-siswa-card" class="hidden bg-gradient-to-br from-emerald-600 to-teal-700 text-white rounded-2xl p-5 shadow-md">
+          <div class="flex justify-between items-start">
+            <div>
+              <span class="text-xs uppercase tracking-wider bg-white/20 px-2.5 py-0.5 rounded-full font-semibold" id="topup-kelas">Kelas</span>
+              <h3 class="text-xl font-bold mt-2" id="topup-nama">Nama Siswa</h3>
+              <p class="text-emerald-100 text-xs mt-0.5">NIS: <span id="topup-nis-display" class="font-mono">000000</span></p>
+            </div>
+            <div class="text-right">
+              <span class="text-xs text-emerald-100 block">Saldo Aktif</span>
+              <span class="text-2xl font-extrabold" id="topup-saldo">Rp 0</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Form Nominal Topup -->
+        <div id="topup-form-area" class="hidden flex-col gap-4 border-t border-slate-100 pt-5">
+          <label class="text-sm font-semibold text-slate-700">Pilih atau Masukkan Nominal Top-Up (Tunai)</label>
+          <div class="grid grid-cols-3 gap-2.5">
+            <button type="button" onclick="setTopupNominal(10000)" class="py-2.5 px-3 rounded-xl border border-slate-200 hover:border-emerald-500 hover:bg-emerald-50 text-sm font-bold text-slate-700 transition-all">+ Rp 10.000</button>
+            <button type="button" onclick="setTopupNominal(20000)" class="py-2.5 px-3 rounded-xl border border-slate-200 hover:border-emerald-500 hover:bg-emerald-50 text-sm font-bold text-slate-700 transition-all">+ Rp 20.000</button>
+            <button type="button" onclick="setTopupNominal(50000)" class="py-2.5 px-3 rounded-xl border border-slate-200 hover:border-emerald-500 hover:bg-emerald-50 text-sm font-bold text-slate-700 transition-all">+ Rp 50.000</button>
+          </div>
+          <input type="number" id="topup-nominal-input" placeholder="Nominal lainnya (Rp)..." class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500">
+          <button onclick="submitTopup()" id="btn-submit-topup" class="w-full py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-md transition-all">
+            Proses Tambah Saldo Sekarang
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: GENERATOR KARTU BARCODE SISWA ==================== -->
+    <section id="view-kartu" class="hidden flex-col gap-6">
+      <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900">Cetak & Simulasi Barcode Kartu Siswa</h2>
+          <p class="text-xs text-slate-500 mt-0.5">Gunakan barcode di bawah ini untuk uji coba pemindaian kamera atau cetak kartu pelajar.</p>
+        </div>
+        <button onclick="window.print()" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center gap-2">
+          <i data-lucide="printer" class="w-4 h-4"></i> Cetak Halaman Kartu
+        </button>
+      </div>
+
+      <div id="kartu-siswa-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+        <!-- Kartu barcode digenerate via JS -->
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: RIWAYAT TRANSAKSI ==================== -->
+    <section id="view-riwayat" class="hidden">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="p-5 border-b border-slate-100 flex justify-between items-center">
+          <div>
+            <h2 class="text-lg font-bold text-slate-900">Riwayat Transaksi Kantin</h2>
+            <p class="text-xs text-slate-500">Log pembelian & isi saldo tercatat otomatis ke Google Sheets</p>
+          </div>
+          <span id="riwayat-count" class="px-3 py-1 rounded-full bg-slate-100 text-slate-600 text-xs font-semibold">0 Transaksi</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-50 text-slate-500 text-xs uppercase tracking-wider border-b border-slate-200">
+                <th class="py-3.5 px-4 font-semibold">Waktu & ID</th>
+                <th class="py-3.5 px-4 font-semibold">Siswa (NIS)</th>
+                <th class="py-3.5 px-4 font-semibold">Tipe</th>
+                <th class="py-3.5 px-4 font-semibold">Keterangan</th>
+                <th class="py-3.5 px-4 font-semibold text-right">Nominal</th>
+              </tr>
+            </thead>
+            <tbody id="riwayat-tbody" class="divide-y divide-slate-100 text-sm">
+              <!-- Diisi via JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== MODAL PEMBAYARAN / SCAN BARCODE KASIR ==================== -->
+  <div id="checkout-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl flex flex-col gap-5 animate-fade-in">
+      <div class="flex justify-between items-center border-b border-slate-100 pb-3">
+        <h3 class="font-bold text-lg text-slate-900 flex items-center gap-2">
+          <i data-lucide="scan-barcode" class="w-5 h-5 text-emerald-600"></i> Scan Kartu Siswa
+        </h3>
+        <button onclick="closeCheckoutModal()" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-slate-700">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="bg-emerald-50 border border-emerald-100 rounded-2xl p-4 flex justify-between items-center">
+        <span class="text-sm font-medium text-emerald-800">Total Pembayaran</span>
+        <span id="modal-total-tagihan" class="text-2xl font-extrabold text-emerald-700">Rp 0</span>
+      </div>
+
+      <!-- Scanner Kamera -->
+      <div>
+        <div id="checkout-scanner-box" class="hidden rounded-2xl overflow-hidden border border-slate-200 bg-black mb-3 relative">
+          <div id="reader-checkout" class="w-full"></div>
+          <button onclick="stopCameraScanner()" class="absolute top-2 right-2 z-10 px-2.5 py-1 bg-rose-600 text-white text-xs rounded-lg font-medium">Stop Kamera</button>
+        </div>
+
+        <button onclick="startCameraScanner('checkout')" id="btn-open-cam-checkout" class="w-full py-2.5 px-4 rounded-xl border-2 border-dashed border-emerald-400 bg-emerald-50/50 hover:bg-emerald-50 text-emerald-700 font-semibold text-sm flex items-center justify-center gap-2 transition-all">
+          <i data-lucide="camera" class="w-4 h-4"></i> Aktifkan Kamera Scan Barcode
+        </button>
+      </div>
+
+      <!-- Input Alat Barcode Scanner USB / Ketik Manual -->
+      <div class="flex flex-col gap-1.5">
+        <label class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Atau Scan Barcode USB / Ketik NIS</label>
+        <form onsubmit="handleCheckoutSubmit(event)" class="flex gap-2">
+          <input type="text" id="checkout-nis-input" autofocus required placeholder="Contoh: 2026001" class="flex-1 px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-base font-mono font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500">
+          <button type="submit" id="btn-confirm-pay" class="px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-md transition-all">
+            Bayar
+          </button>
+        </form>
+        <p class="text-[11px] text-slate-400">Tips: Arahkan barcode scanner fisik ke kolom di atas, otomatis menekan Enter.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL PENGATURAN API APPS SCRIPT ==================== -->
+  <div id="settings-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl flex flex-col gap-4">
+      <div class="flex justify-between items-center border-b border-slate-100 pb-3">
+        <h3 class="font-bold text-lg text-slate-900 flex items-center gap-2">
+          <i data-lucide="database" class="w-5 h-5 text-emerald-600"></i> Koneksi Google Apps Script
+        </h3>
+        <button onclick="closeSettingsModal()" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-400">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <p class="text-xs text-slate-600 leading-relaxed">
+        Tempelkan <b>Web App URL</b> dari hasil deploy Google Apps Script Anda untuk menghubungkan aplikasi Vercel ini ke database Google Sheets secara real-time. Kosongkan jika ingin memakai <b>Mode Simulasi</b>.
+      </p>
+
+      <div class="flex flex-col gap-1.5">
+        <label class="text-xs font-semibold text-slate-700">Google Apps Script Web App URL</label>
+        <input type="url" id="gas-url-input" placeholder="https://script.google.com/macros/s/AKfycb.../exec" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500">
+      </div>
+
+      <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-800 flex flex-col gap-1">
+        <span class="font-bold">Struktur Nama Sheet Wajib di Spreadsheet:</span>
+        <span>1. <b>Siswa</b> (NIS, Nama, Kelas, Saldo, Pin)</span>
+        <span>2. <b>Produk</b> (ID_Produk, Nama_Produk, Harga, Stok, Kategori)</span>
+        <span>3. <b>Transaksi</b> (ID_Transaksi, Waktu, NIS, Nama_Siswa, Tipe, Nominal, Keterangan)</span>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeSettingsModal()" class="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-600 text-xs font-semibold hover:bg-slate-50">Batal</button>
+        <button onclick="saveGasUrl()" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm">Simpan & Hubungkan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== JAVASCRIPT LOGIC ==================== -->
+  <script>
+    // State Global Aplikasi
+    let GAS_WEB_APP_URL = localStorage.getItem('smartcanteen_gas_url') || '';
+    let selectedKategori = 'Semua';
+    let cart = [];
+    let html5QrCode = null;
+    let activeScannerTarget = null;
+
+    // Data Default (Mode Simulasi sebelum dihubungkan ke Google Sheets)
+    let state = {
+      produk: [
+        { id: 'P01', nama: 'Nasi Goreng Spesial', harga: 12000, stok: 25, kategori: 'Makanan' },
+        { id: 'P02', nama: 'Mie Ayam Bakso', harga: 10000, stok: 20, kategori: 'Makanan' },
+        { id: 'P03', nama: 'Es Teh Manis', harga: 3000, stok: 50, kategori: 'Minuman' },
+        { id: 'P04', nama: 'Roti Bakar Coklat', harga: 7000, stok: 15, kategori: 'Snack' },
+        { id: 'P05', nama: 'Air Mineral 600ml', harga: 4000, stok: 40, kategori: 'Minuman' },
+        { id: 'P06', nama: 'Soto Ayam Lamongan', harga: 13000, stok: 18, kategori: 'Makanan' }
+      ],
+      siswa: [
+        { nis: '2026001', nama: 'Ahmad Fauzan', kelas: 'XII IPA 1', saldo: 50000 },
+        { nis: '2026002', nama: 'Siti Aminah', kelas: 'XI IPS 2', saldo: 35000 },
+        { nis: '2026003', nama: 'Budi Santoso', kelas: 'X MIPA 3', saldo: 15000 }
+      ],
+      transaksi: [
+        { id: 'TRX-DEMO1', waktu: '2026-12-08 09:30:00', nis: '2026001', namaSiswa: 'Ahmad Fauzan', tipe: 'BELANJA', nominal: 15000, keterangan: 'Nasi Goreng Spesial (1x), Es Teh Manis (1x)' }
+      ]
+    };
+
+    // Format Rupiah
+    const formatRp = (angka) => 'Rp ' + Number(angka || 0).toLocaleString('id-ID');
+
+    // Notifikasi Toast Modern (Pengganti alert)
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const colors = type === 'success' 
+        ? 'bg-emerald-600 text-white border-emerald-500' 
+        : type === 'error' 
+        ? 'bg-rose-600 text-white border-rose-500' 
+        : 'bg-slate-800 text-white border-slate-700';
+
+      toast.className = `${colors} border px-4 py-3 rounded-2xl shadow-xl text-sm font-medium flex items-center justify-between gap-3 pointer-events-auto transition-all duration-300 transform translate-y-0`;
+      toast.innerHTML = `<span>${message}</span>`;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        setTimeout(() => toast.remove(), 300);
+      }, 3500);
+    }
+
+    // Inisialisasi Aplikasi
+    window.addEventListener('DOMContentLoaded', () => {
+      lucide.createIcons();
+      updateConnectionBadge();
+      if (GAS_WEB_APP_URL) {
+        syncData();
+      } else {
+        renderAll();
+      }
+    });
+
+    function updateConnectionBadge() {
+      const dot = document.getElementById('connection-dot');
+      const label = document.getElementById('connection-label');
+      if (GAS_WEB_APP_URL) {
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-500 inline-block animate-pulse';
+        label.textContent = 'Terhubung Google Sheets';
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-amber-500 inline-block';
+        label.textContent = 'Mode Simulasi Lokal';
+      }
+    }
+
+    // Sinkronisasi Data dari Google Apps Script
+    async function syncData() {
+      if (!GAS_WEB_APP_URL) {
+        showToast('Menggunakan data simulasi lokal. Atur URL Apps Script untuk database online.', 'info');
+        renderAll();
+        return;
+      }
+
+      const icon = document.getElementById('sync-icon');
+      icon.classList.add('animate-spin');
+
+      try {
+        const res = await fetch(`${GAS_WEB_APP_URL}?action=init`);
+        const json = await res.json();
+        if (json.status === 'success') {
+          state.produk = json.data.produk;
+          state.siswa = json.data.siswa;
+          state.transaksi = json.data.transaksi;
+          renderAll();
+          showToast('Data berhasil disinkronkan dengan Spreadsheet!');
+        } else {
+          showToast(json.message || 'Gagal memuat data', 'error');
+        }
+      } catch (err) {
+        showToast('Gagal terhubung ke Apps Script. Periksa URL & izin akses.', 'error');
+      } finally {
+        icon.classList.remove('animate-spin');
+      }
+    }
+
+    function renderAll() {
+      renderProduk();
+      renderCart();
+      renderKartuSiswa();
+      renderRiwayat();
+      lucide.createIcons();
+    }
+
+    // Navigasi Tab
+    function switchTab(tabName) {
+      stopCameraScanner();
+      ['kasir', 'topup', 'kartu', 'riwayat'].forEach(t => {
+        document.getElementById(`view-${t}`).classList.add('hidden');
+        const btn = document.getElementById(`nav-${t}`);
+        const mbtn = document.getElementById(`mnav-${t}`);
+        if (btn) btn.className = 'tab-btn px-4 py-2 rounded-lg text-sm font-medium text-slate-600 hover:text-slate-900 transition-all flex items-center gap-2';
+        if (mbtn) mbtn.className = 'mtab-btn flex-1 py-1.5 rounded-lg text-xs font-medium text-slate-500 flex flex-col items-center gap-1';
+      });
+
+      const activeView = document.getElementById(`view-${tabName}`);
+      activeView.classList.remove('hidden');
+      if (tabName === 'kartu') activeView.classList.add('flex');
+
+      const activeBtn = document.getElementById(`nav-${tabName}`);
+      const activeMbtn = document.getElementById(`mnav-${tabName}`);
+      if (activeBtn) activeBtn.className = 'tab-btn px-4 py-2 rounded-lg text-sm font-semibold bg-white text-emerald-700 shadow-sm transition-all flex items-center gap-2';
+      if (activeMbtn) activeMbtn.className = 'mtab-btn flex-1 py-1.5 rounded-lg text-xs font-semibold text-emerald-700 bg-emerald-50 flex flex-col items-center gap-1';
+
+      if (tabName === 'kartu') renderKartuSiswa();
+    }
+
+    // Filter Kategori & Render Produk
+    function setKategori(kat) {
+      selectedKategori = kat;
+      document.querySelectorAll('.kat-btn').forEach(btn => {
+        if (btn.textContent === kat) {
+          btn.className = 'kat-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 text-white';
+        } else {
+          btn.className = 'kat-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 text-slate-600 hover:bg-slate-200';
+        }
+      });
+      renderProduk();
+    }
+
+    function renderProduk() {
+      const query = document.getElementById('search-produk').value.toLowerCase();
+      const grid = document.getElementById('produk-grid');
+      const filtered = state.produk.filter(p => {
+        const matchKat = selectedKategori === 'Semua' || p.kategori.toLowerCase() === selectedKategori.toLowerCase();
+        const matchSearch = p.nama.toLowerCase().includes(query);
+        return matchKat && matchSearch;
+      });
+
+      if (filtered.length === 0) {
+        grid.innerHTML = `<div class="col-span-full text-center py-12 bg-white rounded-2xl border border-slate-200 text-slate-400 text-sm">Menu tidak ditemukan</div>`;
+        return;
+      }
+
+      grid.innerHTML = filtered.map(p => {
+        const habis = p.stok <= 0;
+        return `
+          <div onclick="${habis ? '' : `addToCart('${p.id}')`}" class="bg-white rounded-2xl border border-slate-200 p-4 flex flex-col justify-between gap-3 transition-all ${habis ? 'opacity-50 cursor-not-allowed' : 'hover:border-emerald-500 hover:shadow-md cursor-pointer active:scale-95'}">
+            <div>
+              <div class="flex justify-between items-start gap-2">
+                <span class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-slate-100 text-slate-600">${p.kategori}</span>
+                <span class="text-[11px] font-medium ${p.stok < 5 ? 'text-rose-600' : 'text-slate-400'}">Stok: ${p.stok}</span>
+              </div>
+              <h3 class="font-bold text-slate-800 text-sm mt-2 leading-snug">${p.nama}</h3>
+            </div>
+            <div class="flex items-center justify-between pt-2 border-t border-slate-50">
+              <span class="font-extrabold text-emerald-700 text-sm">${formatRp(p.harga)}</span>
+              <span class="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold text-base">+</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // Manajemen Keranjang
+    function addToCart(produkId) {
+      const prod = state.produk.find(p => p.id === produkId);
+      if (!prod || prod.stok <= 0) return;
+
+      const existing = cart.find(c => c.id === produkId);
+      if (existing) {
+        if (existing.qty >= prod.stok) {
+          showToast('Stok produk tidak mencukupi!', 'error');
+          return;
+        }
+        existing.qty += 1;
+      } else {
+        cart.push({ id: prod.id, nama: prod.nama, harga: prod.harga, qty: 1 });
+      }
+      renderCart();
+    }
+
+    function updateQty(produkId, delta) {
+      const idx = cart.findIndex(c => c.id === produkId);
+      if (idx === -1) return;
+      const prod = state.produk.find(p => p.id === produkId);
+      const newQty = cart[idx].qty + delta;
+
+      if (newQty <= 0) {
+        cart.splice(idx, 1);
+      } else if (prod && newQty > prod.stok) {
+        showToast('Melebihi batas stok!', 'error');
+        return;
+      } else {
+        cart[idx].qty = newQty;
+      }
+      renderCart();
+    }
+
+    function clearCart() {
+      cart = [];
+      renderCart();
+    }
+
+    function renderCart() {
+      const container = document.getElementById('cart-items');
+      const totalEl = document.getElementById('cart-total');
+      const btnCheckout = document.getElementById('btn-checkout');
+
+      if (cart.length === 0) {
+        container.innerHTML = `<div class="text-center py-8 text-slate-400 text-sm">Belum ada item dipilih</div>`;
+        totalEl.textContent = 'Rp 0';
+        btnCheckout.disabled = true;
+        return;
+      }
+
+      let total = 0;
+      container.innerHTML = cart.map(item => {
+        const subtotal = item.harga * item.qty;
+        total += subtotal;
+        return `
+          <div class="flex items-center justify-between bg-slate-50 p-3 rounded-xl border border-slate-100">
+            <div class="flex-1 pr-2">
+              <h4 class="text-xs font-bold text-slate-800">${item.nama}</h4>
+              <span class="text-xs text-slate-500">${formatRp(item.harga)}</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="updateQty('${item.id}', -1)" class="w-6 h-6 rounded-lg bg-white border border-slate-200 text-slate-700 font-bold text-xs flex items-center justify-center hover:bg-slate-100">-</button>
+              <span class="text-xs font-bold w-4 text-center">${item.qty}</span>
+              <button onclick="updateQty('${item.id}', 1)" class="w-6 h-6 rounded-lg bg-white border border-slate-200 text-slate-700 font-bold text-xs flex items-center justify-center hover:bg-slate-100">+</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      totalEl.textContent = formatRp(total);
+      btnCheckout.disabled = false;
+    }
+
+    // Checkout & Pembayaran Barcode
+    function openCheckoutModal() {
+      const total = cart.reduce((acc, item) => acc + (item.harga * item.qty), 0);
+      document.getElementById('modal-total-tagihan').textContent = formatRp(total);
+      document.getElementById('checkout-nis-input').value = '';
+      const modal = document.getElementById('checkout-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      setTimeout(() => document.getElementById('checkout-nis-input').focus(), 100);
+    }
+
+    function closeCheckoutModal() {
+      stopCameraScanner();
+      const modal = document.getElementById('checkout-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    async function handleCheckoutSubmit(e) {
+      if (e) e.preventDefault();
+      const nis = document.getElementById('checkout-nis-input').value.trim();
+      if (!nis) return;
+
+      const totalHarga = cart.reduce((acc, item) => acc + (item.harga * item.qty), 0);
+      const btn = document.getElementById('btn-confirm-pay');
+      btn.disabled = true;
+      btn.textContent = 'Memproses...';
+
+      // Jika Terhubung ke Google Apps Script
+      if (GAS_WEB_APP_URL) {
+        try {
+          const res = await fetch(GAS_WEB_APP_URL, {
+            method: 'POST',
+            body: JSON.stringify({
+              action: 'checkout',
+              nis: nis,
+              items: cart,
+              totalHarga: totalHarga
+            })
+          });
+          const json = await res.json();
+          if (json.status === 'success') {
+            showToast(`Berhasil! Sisa saldo ${json.data.namaSiswa}: ${formatRp(json.data.sisaSaldo)}`, 'success');
+            clearCart();
+            closeCheckoutModal();
+            syncData();
+          } else {
+            showToast(json.message, 'error');
+          }
+        } catch (err) {
+          showToast('Terjadi kesalahan jaringan saat memproses transaksi.', 'error');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'Bayar';
+        }
+        return;
+      }
+
+      // Mode Simulasi Lokal
+      const siswa = state.siswa.find(s => s.nis === nis);
+      if (!siswa) {
+        showToast('NIS Siswa tidak ditemukan! Coba: 2026001', 'error');
+        btn.disabled = false;
+        btn.textContent = 'Bayar';
+        return;
+      }
+      if (siswa.saldo < totalHarga) {
+        showToast(`Saldo ${siswa.nama} kurang! (Sisa: ${formatRp(siswa.saldo)})`, 'error');
+        btn.disabled = false;
+        btn.textContent = 'Bayar';
+        return;
+      }
+
+      siswa.saldo -= totalHarga;
+      cart.forEach(c => {
+        const p = state.produk.find(item => item.id === c.id);
+        if (p) p.stok = Math.max(0, p.stok - c.qty);
+      });
+
+      state.transaksi.unshift({
+        id: 'TRX-' + Math.floor(100000 + Math.random() * 900000),
+        waktu: new Date().toLocaleString('id-ID'),
+        nis: siswa.nis,
+        namaSiswa: siswa.nama,
+        tipe: 'BELANJA',
+        nominal: totalHarga,
+        keterangan: cart.map(i => `${i.nama} (${i.qty}x)`).join(', ')
+      });
+
+      showToast(`Sukses! Sisa saldo ${siswa.nama}: ${formatRp(siswa.saldo)}`, 'success');
+      clearCart();
+      closeCheckoutModal();
+      renderAll();
+      btn.disabled = false;
+      btn.textContent = 'Bayar';
+    }
+
+    // Fitur Kamera Barcode Scanner (HTML5-QRCode)
+    function startCameraScanner(target) {
+      stopCameraScanner();
+      activeScannerTarget = target;
+      const boxId = target === 'checkout' ? 'checkout-scanner-box' : 'topup-scanner-box';
+      const readerId = target === 'checkout' ? 'reader-checkout' : 'reader-topup';
+      document.getElementById(boxId).classList.remove('hidden');
+
+      html5QrCode = new Html5Qrcode(readerId);
+      html5QrCode.start(
+        { facingMode: "environment" },
+        { fps: 10, qrbox: { width: 250, height: 120 } },
+        (decodedText) => {
+          stopCameraScanner();
+          if (target === 'checkout') {
+            document.getElementById('checkout-nis-input').value = decodedText;
+            handleCheckoutSubmit();
+          } else {
+            document.getElementById('topup-nis-input').value = decodedText;
+            lookupSiswaTopup();
+          }
+        },
+        () => {}
+      ).catch(() => {
+        showToast('Kamera tidak dapat diakses. Pastikan izin kamera aktif.', 'error');
+        document.getElementById(boxId).classList.add('hidden');
+      });
+    }
+
+    function stopCameraScanner() {
+      if (html5QrCode) {
+        html5QrCode.stop().then(() => {
+          html5QrCode.clear();
+          html5QrCode = null;
+        }).catch(() => {});
+      }
+      document.getElementById('checkout-scanner-box').classList.add('hidden');
+      document.getElementById('topup-scanner-box').classList.add('hidden');
+    }
+
+    // Fitur Top-Up Saldo
+    function lookupSiswaTopup() {
+      const nis = document.getElementById('topup-nis-input').value.trim();
+      const siswa = state.siswa.find(s => s.nis === nis);
+      const card = document.getElementById('topup-siswa-card');
+      const form = document.getElementById('topup-form-area');
+
+      if (siswa) {
+        document.getElementById('topup-kelas').textContent = siswa.kelas;
+        document.getElementById('topup-nama').textContent = siswa.nama;
+        document.getElementById('topup-nis-display').textContent = siswa.nis;
+        document.getElementById('topup-saldo').textContent = formatRp(siswa.saldo);
+        card.classList.remove('hidden');
+        form.classList.remove('hidden');
+        form.classList.add('flex');
+      } else {
+        card.classList.add('hidden');
+        form.classList.add('hidden');
+        form.classList.remove('flex');
+      }
+    }
+
+    function setTopupNominal(val) {
+      document.getElementById('topup-nominal-input').value = val;
+    }
+
+    async function submitTopup() {
+      const nis = document.getElementById('topup-nis-input').value.trim();
+      const nominal = Number(document.getElementById('topup-nominal-input').value);
+      if (!nis || nominal <= 0) {
+        showToast('Masukkan nominal top-up yang valid!', 'error');
+        return;
+      }
+
+      const btn = document.getElementById('btn-submit-topup');
+      btn.disabled = true;
+      btn.textContent = 'Menyimpan...';
+
+      if (GAS_WEB_APP_URL) {
+        try {
+          const res = await fetch(GAS_WEB_APP_URL, {
+            method: 'POST',
+            body: JSON.stringify({ action: 'topup', nis, nominal })
+          });
+          const json = await res.json();
+          if (json.status === 'success') {
+            showToast(json.message, 'success');
+            document.getElementById('topup-nominal-input').value = '';
+            await syncData();
+            lookupSiswaTopup();
+          } else {
+            showToast(json.message, 'error');
+          }
+        } catch (err) {
+          showToast('Gagal melakukan top-up ke server.', 'error');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'Proses Tambah Saldo Sekarang';
+        }
+        return;
+      }
+
+      // Mode Simulasi Lokal
+      const siswa = state.siswa.find(s => s.nis === nis);
+      if (siswa) {
+        siswa.saldo += nominal;
+        state.transaksi.unshift({
+          id: 'TOP-' + Math.floor(100000 + Math.random() * 900000),
+          waktu: new Date().toLocaleString('id-ID'),
+          nis: siswa.nis,
+          namaSiswa: siswa.nama,
+          tipe: 'TOPUP',
+          nominal: nominal,
+          keterangan: 'Isi Saldo Tunai di Kasir'
+        });
+        showToast(`Top-up ${formatRp(nominal)} untuk ${siswa.nama} berhasil!`);
+        document.getElementById('topup-nominal-input').value = '';
+        lookupSiswaTopup();
+        renderAll();
+      }
+      btn.disabled = false;
+      btn.textContent = 'Proses Tambah Saldo Sekarang';
+    }
+
+    // Generator Kartu Barcode Siswa
+    function renderKartuSiswa() {
+      const grid = document.getElementById('kartu-siswa-grid');
+      grid.innerHTML = state.siswa.map(s => `
+        <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm flex flex-col">
+          <div class="bg-gradient-to-r from-emerald-600 to-teal-600 p-4 text-white flex justify-between items-center">
+            <div>
+              <span class="text-[10px] uppercase tracking-widest opacity-80 block">Kartu Kantin Digital</span>
+              <h3 class="font-bold text-base">${s.nama}</h3>
+            </div>
+            <span class="text-xs font-semibold bg-white/20 px-2.5 py-1 rounded-lg">${s.kelas}</span>
+          </div>
+          <div class="p-5 flex flex-col items-center justify-center bg-white gap-2">
+            <svg id="barcode-${s.nis}" class="w-full max-h-20"></svg>
+            <span class="text-xs text-slate-400">Saldo saat ini: <b class="text-slate-700">${formatRp(s.saldo)}</b></span>
+          </div>
+        </div>
+      `).join('');
+
+      state.siswa.forEach(s => {
+        try {
+          JsBarcode(`#barcode-${s.nis}`, s.nis, {
+            format: "CODE128",
+            lineColor: "#0f172a",
+            width: 2,
+            height: 50,
+            displayValue: true,
+            fontSize: 13
+          });
+        } catch (e) {}
+      });
+    }
+
+    // Render Tabel Riwayat
+    function renderRiwayat() {
+      const tbody = document.getElementById('riwayat-tbody');
+      document.getElementById('riwayat-count').textContent = `${state.transaksi.length} Transaksi`;
+
+      if (state.transaksi.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" class="text-center py-8 text-slate-400">Belum ada riwayat transaksi</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = state.transaksi.map(t => {
+        const isTopup = t.tipe === 'TOPUP';
+        return `
+          <tr class="hover:bg-slate-50 transition-colors">
+            <td class="py-3.5 px-4">
+              <div class="font-mono text-xs font-semibold text-slate-700">${t.id}</div>
+              <div class="text-[11px] text-slate-400">${t.waktu}</div>
+            </td>
+            <td class="py-3.5 px-4">
+              <div class="font-semibold text-slate-800">${t.namaSiswa}</div>
+              <div class="text-xs text-slate-400 font-mono">NIS: ${t.nis}</div>
+            </td>
+            <td class="py-3.5 px-4">
+              <span class="px-2.5 py-1 rounded-full text-[11px] font-bold ${isTopup ? 'bg-blue-50 text-blue-700' : 'bg-amber-50 text-amber-700'}">
+                ${t.tipe}
+              </span>
+            </td>
+            <td class="py-3.5 px-4 text-xs text-slate-600 max-w-xs">${t.keterangan}</td>
+            <td class="py-3.5 px-4 text-right font-bold ${isTopup ? 'text-emerald-600' : 'text-slate-900'}">
+              ${isTopup ? '+' : '-'}${formatRp(t.nominal)}
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // Modal Pengaturan API
+    function openSettingsModal() {
+      document.getElementById('gas-url-input').value = GAS_WEB_APP_URL;
+      const modal = document.getElementById('settings-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeSettingsModal() {
+      const modal = document.getElementById('settings-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function saveGasUrl() {
+      const url = document.getElementById('gas-url-input').value.trim();
+      GAS_WEB_APP_URL = url;
+      localStorage.setItem('smartcanteen_gas_url', url);
+      updateConnectionBadge();
+      closeSettingsModal();
+      if (url) {
+        syncData();
+      } else {
+        showToast('Beralih ke Mode Simulasi Lokal');
+      }
+    }
+  </script>
+</body>
+</html>
