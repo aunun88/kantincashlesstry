@@ -24,14 +24,37 @@
       100% { opacity: 1; transform: translateY(0) scale(1); }
     }
     .animate-pop { animation: popIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+    .luxury-card-bg {
+      background: radial-gradient(circle at top right, rgba(251, 191, 36, 0.22), transparent 45%),
+                  linear-gradient(135deg, #064e3b 0%, #022c22 55%, #0f172a 100%);
+    }
     @media print {
-      header, #mobile-bottom-nav, #floating-cart-bar, .no-print { display: none !important; }
-      body { background: white !important; }
-      #view-kartu { display: block !important; }
+      body * { visibility: hidden; }
+      #print-area-single, #print-area-single * { visibility: visible; }
+      #print-area-single {
+        position: fixed;
+        left: 50%;
+        top: 24px;
+        transform: translateX(-50%);
+        width: 340px;
+        z-index: 9999;
+      }
+      body.print-all-cards #view-kartu,
+      body.print-all-cards #view-kartu * { visibility: visible; }
+      body.print-all-cards #view-kartu {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+      }
+      .no-print { display: none !important; }
     }
   </style>
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col pb-24 md:pb-6">
+
+  <!-- Area Khusus Cetak 1 Kartu Siswa -->
+  <div id="print-area-single" class="hidden"></div>
 
   <!-- Toast Notification Super Jelas (Selalu di Atas Modal z-[100]) -->
   <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-[100] flex flex-col gap-2.5 w-full max-w-md px-4 pointer-events-none"></div>
@@ -65,6 +88,9 @@
         </button>
         <button onclick="switchTab('kartu')" id="nav-kartu" class="tab-btn px-3.5 py-2 rounded-lg text-sm font-medium text-slate-600 hover:text-slate-900 transition-all flex items-center gap-2">
           <i data-lucide="id-card" class="w-4 h-4"></i> Kartu Siswa
+        </button>
+        <button onclick="switchTab('tarik')" id="nav-tarik" class="tab-btn px-3.5 py-2 rounded-lg text-sm font-medium text-slate-600 hover:text-slate-900 transition-all flex items-center gap-2">
+          <i data-lucide="banknote" class="w-4 h-4"></i> Tarik Dana
         </button>
         <button onclick="switchTab('kelola')" id="nav-kelola" class="tab-btn px-3.5 py-2 rounded-lg text-sm font-medium text-slate-600 hover:text-slate-900 transition-all flex items-center gap-2">
           <i data-lucide="folder-plus" class="w-4 h-4"></i> Kelola Data
@@ -210,23 +236,27 @@
     <!-- ==================== TAB 3: RIWAYAT TRANSAKSI (RAPI DI HP & DESKTOP) ==================== -->
     <section id="view-riwayat" class="hidden flex-col gap-4">
       <!-- Ringkasan Statistik Singkat -->
-      <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
           <span class="text-xs text-slate-500 font-medium block">Total Belanja Kantin</span>
-          <span id="stat-total-belanja" class="text-lg sm:text-xl font-black text-slate-900 mt-1 block">Rp 0</span>
+          <span id="stat-total-belanja" class="text-base sm:text-lg font-black text-slate-900 mt-1 block">Rp 0</span>
         </div>
         <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
           <span class="text-xs text-slate-500 font-medium block">Total Top-Up Masuk</span>
-          <span id="stat-total-topup" class="text-lg sm:text-xl font-black text-emerald-600 mt-1 block">Rp 0</span>
+          <span id="stat-total-topup" class="text-base sm:text-lg font-black text-emerald-600 mt-1 block">Rp 0</span>
         </div>
-        <div class="col-span-2 sm:col-span-1 bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+          <span class="text-xs text-slate-500 font-medium block">Total Dana Ditarik</span>
+          <span id="stat-total-tarik" class="text-base sm:text-lg font-black text-amber-600 mt-1 block">Rp 0</span>
+        </div>
+        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
           <div>
-            <span class="text-xs text-slate-500 font-medium block">Jumlah Transaksi</span>
-            <span id="riwayat-count" class="text-lg sm:text-xl font-black text-slate-900 mt-1 block">0</span>
+            <span class="text-xs text-slate-500 font-medium block">Total Transaksi</span>
+            <span id="riwayat-count" class="text-base sm:text-lg font-black text-slate-900 mt-1 block">0</span>
           </div>
-          <div class="w-10 h-10 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center">
-            <i data-lucide="receipt" class="w-5 h-5"></i>
-          </div>
+          <button onclick="exportRiwayatCSV()" title="Download Laporan CSV/Excel" class="px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-bold flex items-center gap-1.5 transition-all">
+            <i data-lucide="download" class="w-4 h-4"></i> CSV
+          </button>
         </div>
       </div>
 
@@ -238,133 +268,196 @@
             <p class="text-xs text-slate-500">Diurutkan otomatis dari transaksi paling baru di posisi paling atas</p>
           </div>
           <div class="flex items-center gap-2 w-full sm:w-auto">
-            <input type="text" id="search-riwayat" oninput="renderRiwayat()" placeholder="Cari nama / NIS..." class="flex-1 sm:w-52 px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            <input type="text" id="search-riwayat" oninput="renderRiwayat()" placeholder="Cari nama / NIS / petugas..." class="flex-1 sm:w-52 px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500">
             <select id="filter-tipe-riwayat" onchange="renderRiwayat()" class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:outline-none">
               <option value="SEMUA">Semua</option>
               <option value="BELANJA">Belanja</option>
               <option value="TOPUP">Top-Up</option>
+              <option value="TARIK_DANA">Tarik Dana</option>
             </select>
           </div>
         </div>
-
-        <!-- Tampilan Kartu Rapi Khusus Layar HP (< 768px) -->
-        <div id="riwayat-mobile-list" class="md:hidden divide-y divide-slate-100">
-          <!-- Diisi via JS -->
-        </div>
-
-        <!-- Tampilan Tabel Lengkap Khusus Layar Komputer (>= 768px) -->
-        <div class="hidden md:block overflow-x-auto">
-          <table class="w-full text-left border-collapse">
-            <thead>
-              <tr class="bg-slate-50 text-slate-500 text-xs uppercase tracking-wider border-b border-slate-200">
-                <th class="py-3.5 px-4 font-bold">No & Waktu</th>
-                <th class="py-3.5 px-4 font-bold">Nama Siswa & NIS</th>
-                <th class="py-3.5 px-4 font-bold">Jenis</th>
-                <th class="py-3.5 px-4 font-bold">Rincian Item / Keterangan</th>
-                <th class="py-3.5 px-4 font-bold text-right">Nominal</th>
-              </tr>
-            </thead>
-            <tbody id="riwayat-tbody" class="divide-y divide-slate-100 text-sm">
-              <!-- Diisi via JS -->
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </section>
-
-    <!-- ==================== TAB 4: GENERATOR KARTU BARCODE SISWA ==================== -->
+    <!-- ==================== TAB 4: GENERATOR KARTU BARCODE SISWA (ELEGAN & CETAK PER KARTU) ==================== -->
     <section id="view-kartu" class="hidden flex-col gap-5">
       <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 no-print">
         <div>
-          <h2 class="text-lg font-extrabold text-slate-900">Kartu Barcode Siswa Digital</h2>
-          <p class="text-xs text-slate-500 mt-0.5">Gunakan barcode di bawah ini untuk scan kamera atau cetak kartu pelajar.</p>
+          <h2 class="text-lg font-extrabold text-slate-900">Kartu Identitas Cashless Siswa</h2>
+          <p class="text-xs text-slate-500 mt-0.5">Klik <b>"Cetak Kartu Ini"</b> pada masing-masing kartu untuk mencetak satuan, atau cetak semua sekaligus.</p>
         </div>
-        <button onclick="window.print()" class="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-2">
-          <i data-lucide="printer" class="w-4 h-4"></i> Cetak Halaman Kartu
-        </button>
+        <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+          <div class="relative flex-1 sm:w-56">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input type="text" id="search-kartu-siswa" oninput="renderKartuSiswa()" placeholder="Cari nama / NIS siswa..." class="w-full pl-9 pr-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500">
+          </div>
+          <button onclick="printAllStudentCards()" class="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-2 shrink-0">
+            <i data-lucide="printer" class="w-4 h-4"></i> Cetak Semua
+          </button>
+        </div>
       </div>
 
-      <div id="kartu-siswa-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
-        <!-- Kartu barcode digenerate via JS -->
+      <div id="kartu-siswa-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        <!-- Kartu barcode mewah digenerate via JS -->
       </div>
     </section>
 
-    <!-- ==================== TAB 5: KELOLA MENU & SISWA ==================== -->
-    <section id="view-kelola" class="hidden grid-cols-1 md:grid-cols-2 gap-6">
-      <!-- Form Tambah Siswa -->
-      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 flex flex-col gap-4">
-        <div class="flex items-center gap-2.5 border-b border-slate-100 pb-3">
-          <div class="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
-            <i data-lucide="user-plus" class="w-5 h-5"></i>
-          </div>
-          <div>
-            <h3 class="font-extrabold text-slate-900">Tambah Siswa Baru</h3>
-            <p class="text-xs text-slate-500">Otomatis tersimpan ke sheet Siswa & membuat barcode</p>
-          </div>
+    <!-- ==================== TAB 5: TARIK DANA PETUGAS KANTIN ==================== -->
+    <section id="view-tarik" class="hidden max-w-4xl mx-auto flex-col gap-6">
+      <!-- Ringkasan Kas Kantin -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+          <span class="text-xs font-semibold text-slate-500 block">Total Omzet Penjualan</span>
+          <span id="kas-total-omzet" class="text-xl font-black text-slate-900 mt-1 block">Rp 0</span>
         </div>
-        <form onsubmit="handleAddSiswa(event)" class="flex flex-col gap-3">
-          <div>
-            <label class="text-xs font-bold text-slate-700 block mb-1">NIS / Kode Barcode Kartu</label>
-            <input type="text" id="new-siswa-nis" required placeholder="Contoh: 2026004" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono font-bold uppercase focus:outline-none focus:ring-2 focus:ring-emerald-500">
-          </div>
-          <div>
-            <label class="text-xs font-bold text-slate-700 block mb-1">Nama Lengkap Siswa</label>
-            <input type="text" id="new-siswa-nama" required placeholder="Contoh: Rina Marlina" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
-          </div>
-          <div class="grid grid-cols-2 gap-3">
-            <div>
-              <label class="text-xs font-bold text-slate-700 block mb-1">Kelas</label>
-              <input type="text" id="new-siswa-kelas" required placeholder="Contoh: X IPA 1" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
-            </div>
-            <div>
-              <label class="text-xs font-bold text-slate-700 block mb-1">Saldo Awal (Rp)</label>
-              <input type="number" id="new-siswa-saldo" value="0" min="0" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500">
-            </div>
-          </div>
-          <button type="submit" id="btn-add-siswa" class="mt-2 w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-sm transition-all">
-            Simpan Data Siswa
-          </button>
-        </form>
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+          <span class="text-xs font-semibold text-slate-500 block">Sudah Ditarik Petugas</span>
+          <span id="kas-sudah-tarik" class="text-xl font-black text-amber-600 mt-1 block">Rp 0</span>
+        </div>
+        <div class="bg-gradient-to-br from-emerald-600 to-teal-700 text-white rounded-2xl p-5 shadow-md">
+          <span class="text-xs font-semibold text-emerald-100 block">Saldo Kas Tersedia Ditarik</span>
+          <span id="kas-tersedia" class="text-2xl font-black mt-1 block">Rp 0</span>
+        </div>
       </div>
 
-      <!-- Form Tambah Menu Kantin -->
-      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 flex flex-col gap-4">
-        <div class="flex items-center gap-2.5 border-b border-slate-100 pb-3">
-          <div class="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center">
-            <i data-lucide="utensils" class="w-5 h-5"></i>
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Form Penarikan Dana Petugas -->
+        <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 flex flex-col gap-4 h-fit">
+          <div class="flex items-center gap-2.5 border-b border-slate-100 pb-3">
+            <div class="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center">
+              <i data-lucide="banknote" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <h3 class="font-extrabold text-slate-900">Tarik Dana Petugas Kantin</h3>
+              <p class="text-xs text-slate-500">Pencairan pendapatan penjualan kantin</p>
+            </div>
           </div>
-          <div>
-            <h3 class="font-extrabold text-slate-900">Tambah Menu Kantin Baru</h3>
-            <p class="text-xs text-slate-500">Langsung muncul di katalog kasir POS</p>
+
+          <form onsubmit="handleTarikDana(event)" class="flex flex-col gap-3.5">
+            <div>
+              <label class="text-xs font-bold text-slate-700 block mb-1">Nama Petugas / Pengelola Stand</label>
+              <input type="text" id="tarik-nama-petugas" required placeholder="Contoh: Ibu Siti (Stand Utama)" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            </div>
+
+            <div>
+              <div class="flex justify-between items-center mb-1">
+                <label class="text-xs font-bold text-slate-700">Nominal Penarikan (Rp)</label>
+                <button type="button" onclick="setTarikSemuaKas()" class="text-[11px] font-bold text-emerald-600 hover:underline">Tarik Semua Kas</button>
+              </div>
+              <input type="number" id="tarik-nominal" required min="1000" placeholder="Contoh: 150000" class="w-full px-3.5 py-3 bg-slate-50 border border-slate-200 rounded-xl text-base font-extrabold focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            </div>
+
+            <div>
+              <label class="text-xs font-bold text-slate-700 block mb-1">Keterangan / Metode Pencairan</label>
+              <input type="text" id="tarik-catatan" placeholder="Contoh: Tunai tutup kasir harian" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            </div>
+
+            <button type="submit" id="btn-submit-tarik" class="mt-1 w-full py-3.5 rounded-2xl bg-slate-900 hover:bg-slate-800 active:scale-[0.98] text-white font-bold text-sm shadow-md transition-all flex items-center justify-center gap-2">
+              <i data-lucide="arrow-up-right" class="w-4 h-4"></i> Proses Pencairan Dana
+            </button>
+          </form>
+        </div>
+
+        <!-- Riwayat Penarikan Dana Petugas -->
+        <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+          <div class="p-4 sm:p-5 border-b border-slate-100">
+            <h3 class="font-extrabold text-slate-900">Riwayat Pencairan Dana Petugas</h3>
+            <p class="text-xs text-slate-500">Catatan resmi penarikan hasil penjualan oleh petugas kantin</p>
+          </div>
+          <div id="riwayat-tarik-list" class="divide-y divide-slate-100 max-h-[420px] overflow-y-auto">
+            <!-- Diisi via JS -->
           </div>
         </div>
-        <form onsubmit="handleAddProduk(event)" class="flex flex-col gap-3">
-          <div>
-            <label class="text-xs font-bold text-slate-700 block mb-1">Nama Makanan / Minuman</label>
-            <input type="text" id="new-produk-nama" required placeholder="Contoh: Nasi Uduk Ayam" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
-          </div>
-          <div class="grid grid-cols-2 gap-3">
-            <div>
-              <label class="text-xs font-bold text-slate-700 block mb-1">Harga Jual (Rp)</label>
-              <input type="number" id="new-produk-harga" required min="500" placeholder="10000" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500">
+      </div>
+    </section>
+
+    <!-- ==================== TAB 6: KELOLA MENU & SISWA ==================== -->
+    <section id="view-kelola" class="hidden flex-col gap-6">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <!-- Form Tambah Siswa -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 flex flex-col gap-4">
+          <div class="flex items-center gap-2.5 border-b border-slate-100 pb-3">
+            <div class="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
+              <i data-lucide="user-plus" class="w-5 h-5"></i>
             </div>
             <div>
-              <label class="text-xs font-bold text-slate-700 block mb-1">Stok Awal</label>
-              <input type="number" id="new-produk-stok" required min="1" value="20" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500">
+              <h3 class="font-extrabold text-slate-900">Tambah Siswa Baru</h3>
+              <p class="text-xs text-slate-500">Otomatis tersimpan ke sheet Siswa & membuat barcode</p>
             </div>
           </div>
-          <div>
-            <label class="text-xs font-bold text-slate-700 block mb-1">Kategori</label>
-            <select id="new-produk-kategori" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500">
-              <option value="Makanan">Makanan</option>
-              <option value="Minuman">Minuman</option>
-              <option value="Snack">Snack</option>
-            </select>
+          <form onsubmit="handleAddSiswa(event)" class="flex flex-col gap-3">
+            <div>
+              <label class="text-xs font-bold text-slate-700 block mb-1">NIS / Kode Barcode Kartu</label>
+              <input type="text" id="new-siswa-nis" required placeholder="Contoh: 2026004" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono font-bold uppercase focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            </div>
+            <div>
+              <label class="text-xs font-bold text-slate-700 block mb-1">Nama Lengkap Siswa</label>
+              <input type="text" id="new-siswa-nama" required placeholder="Contoh: Rina Marlina" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="text-xs font-bold text-slate-700 block mb-1">Kelas</label>
+                <input type="text" id="new-siswa-kelas" required placeholder="Contoh: X IPA 1" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+              </div>
+              <div>
+                <label class="text-xs font-bold text-slate-700 block mb-1">Saldo Awal (Rp)</label>
+                <input type="number" id="new-siswa-saldo" value="0" min="0" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500">
+              </div>
+            </div>
+            <button type="submit" id="btn-add-siswa" class="mt-2 w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-sm transition-all">
+              Simpan Data Siswa
+            </button>
+          </form>
+        </div>
+
+        <!-- Form Tambah Menu Kantin -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 flex flex-col gap-4">
+          <div class="flex items-center gap-2.5 border-b border-slate-100 pb-3">
+            <div class="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center">
+              <i data-lucide="utensils" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <h3 class="font-extrabold text-slate-900">Tambah Menu Kantin Baru</h3>
+              <p class="text-xs text-slate-500">Langsung muncul di katalog kasir POS</p>
+            </div>
           </div>
-          <button type="submit" id="btn-add-produk" class="mt-2 w-full py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm shadow-sm transition-all">
-            Simpan Menu Kantin
-          </button>
-        </form>
+          <form onsubmit="handleAddProduk(event)" class="flex flex-col gap-3">
+            <div>
+              <label class="text-xs font-bold text-slate-700 block mb-1">Nama Makanan / Minuman</label>
+              <input type="text" id="new-produk-nama" required placeholder="Contoh: Nasi Uduk Ayam" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="text-xs font-bold text-slate-700 block mb-1">Harga Jual (Rp)</label>
+                <input type="number" id="new-produk-harga" required min="500" placeholder="10000" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500">
+              </div>
+              <div>
+                <label class="text-xs font-bold text-slate-700 block mb-1">Stok Awal</label>
+                <input type="number" id="new-produk-stok" required min="1" value="20" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500">
+              </div>
+            </div>
+            <div>
+              <label class="text-xs font-bold text-slate-700 block mb-1">Kategori</label>
+              <select id="new-produk-kategori" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                <option value="Makanan">Makanan</option>
+                <option value="Minuman">Minuman</option>
+                <option value="Snack">Snack</option>
+              </select>
+            </div>
+            <button type="submit" id="btn-add-produk" class="mt-2 w-full py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm shadow-sm transition-all">
+              Simpan Menu Kantin
+            </button>
+          </form>
+        </div>
+      </div>
+
+      <!-- Daftar Manajemen Stok & Harga Menu Cepat -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 flex flex-col gap-3">
+        <div>
+          <h3 class="font-extrabold text-slate-900">Restok & Kelola Menu Aktif</h3>
+          <p class="text-xs text-slate-500">Tambah stok harian dengan 1 klik tanpa membuka Google Spreadsheet</p>
+        </div>
+        <div id="kelola-produk-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          <!-- Diisi via JS -->
+        </div>
       </div>
     </section>
 
@@ -385,19 +478,22 @@
 
   <!-- Bottom Navigation Bar Khusus HP -->
   <nav id="mobile-bottom-nav" class="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 z-40 px-1 py-1.5 flex justify-around shadow-[0_-4px_12px_rgba(0,0,0,0.04)]">
-    <button onclick="switchTab('kasir')" id="mnav-kasir" class="mtab-btn flex-1 py-1 rounded-xl text-[11px] font-bold text-emerald-700 bg-emerald-50 flex flex-col items-center gap-0.5">
+    <button onclick="switchTab('kasir')" id="mnav-kasir" class="mtab-btn flex-1 py-1 rounded-xl text-[10px] font-bold text-emerald-700 bg-emerald-50 flex flex-col items-center gap-0.5">
       <i data-lucide="shopping-cart" class="w-4 h-4"></i> Kasir
     </button>
-    <button onclick="switchTab('topup')" id="mnav-topup" class="mtab-btn flex-1 py-1 rounded-xl text-[11px] font-medium text-slate-500 flex flex-col items-center gap-0.5">
+    <button onclick="switchTab('topup')" id="mnav-topup" class="mtab-btn flex-1 py-1 rounded-xl text-[10px] font-medium text-slate-500 flex flex-col items-center gap-0.5">
       <i data-lucide="wallet" class="w-4 h-4"></i> Top-Up
     </button>
-    <button onclick="switchTab('riwayat')" id="mnav-riwayat" class="mtab-btn flex-1 py-1 rounded-xl text-[11px] font-medium text-slate-500 flex flex-col items-center gap-0.5">
+    <button onclick="switchTab('riwayat')" id="mnav-riwayat" class="mtab-btn flex-1 py-1 rounded-xl text-[10px] font-medium text-slate-500 flex flex-col items-center gap-0.5">
       <i data-lucide="history" class="w-4 h-4"></i> Riwayat
     </button>
-    <button onclick="switchTab('kartu')" id="mnav-kartu" class="mtab-btn flex-1 py-1 rounded-xl text-[11px] font-medium text-slate-500 flex flex-col items-center gap-0.5">
+    <button onclick="switchTab('kartu')" id="mnav-kartu" class="mtab-btn flex-1 py-1 rounded-xl text-[10px] font-medium text-slate-500 flex flex-col items-center gap-0.5">
       <i data-lucide="id-card" class="w-4 h-4"></i> Kartu
     </button>
-    <button onclick="switchTab('kelola')" id="mnav-kelola" class="mtab-btn flex-1 py-1 rounded-xl text-[11px] font-medium text-slate-500 flex flex-col items-center gap-0.5">
+    <button onclick="switchTab('tarik')" id="mnav-tarik" class="mtab-btn flex-1 py-1 rounded-xl text-[10px] font-medium text-slate-500 flex flex-col items-center gap-0.5">
+      <i data-lucide="banknote" class="w-4 h-4"></i> Tarik
+    </button>
+    <button onclick="switchTab('kelola')" id="mnav-kelola" class="mtab-btn flex-1 py-1 rounded-xl text-[10px] font-medium text-slate-500 flex flex-col items-center gap-0.5">
       <i data-lucide="folder-plus" class="w-4 h-4"></i> Kelola
     </button>
   </nav>
@@ -659,6 +755,46 @@
       renderCart();
       renderKartuSiswa();
       renderRiwayat();
+      renderTarikDana();
+      renderKelolaProduk();
+      lucide.createIcons();
+    }
+
+    function switchTab(tabName) {
+      stopCameraScanner();
+      ['kasir', 'topup', 'riwayat', 'kartu', 'tarik', 'kelola'].forEach(t => {
+        const el = document.getElementById(`view-${t}`);
+        if (el) {
+          el.classList.add('hidden');
+          el.classList.remove('flex', 'grid');
+        }
+        const btn = document.getElementById(`nav-${t}`);
+        const mbtn = document.getElementById(`mnav-${t}`);
+        if (btn) btn.className = 'tab-btn px-3.5 py-2 rounded-lg text-sm font-medium text-slate-600 hover:text-slate-900 transition-all flex items-center gap-2';
+        if (mbtn) mbtn.className = 'mtab-btn flex-1 py-1 rounded-xl text-[10px] font-medium text-slate-500 flex flex-col items-center gap-0.5';
+      });
+
+      const activeView = document.getElementById(`view-${tabName}`);
+      activeView.classList.remove('hidden');
+      if (tabName === 'kasir') activeView.classList.add('grid');
+      else if (['riwayat', 'kartu', 'tarik', 'kelola'].includes(tabName)) activeView.classList.add('flex');
+
+      const activeBtn = document.getElementById(`nav-${tabName}`);
+      const activeMbtn = document.getElementById(`mnav-${tabName}`);
+      if (activeBtn) activeBtn.className = 'tab-btn px-3.5 py-2 rounded-lg text-sm font-semibold bg-white text-emerald-700 shadow-sm transition-all flex items-center gap-2';
+      if (activeMbtn) activeMbtn.className = 'mtab-btn flex-1 py-1 rounded-xl text-[10px] font-bold text-emerald-700 bg-emerald-50 flex flex-col items-center gap-0.5';
+
+      const floatBar = document.getElementById('floating-cart-bar');
+      if (tabName === 'kasir' && cart.length > 0) {
+        floatBar.classList.remove('hidden');
+      } else {
+        floatBar.classList.add('hidden');
+      }
+
+      if (tabName === 'kartu') renderKartuSiswa();
+      if (tabName === 'riwayat') renderRiwayat();
+      if (tabName === 'tarik') renderTarikDana();
+      if (tabName === 'kelola') renderKelolaProduk();
       lucide.createIcons();
     }
 
@@ -1334,37 +1470,294 @@
       btn.textContent = 'Simpan Menu Kantin';
     }
 
-    // ==================== KARTU BARCODE SISWA ====================
+    function renderKelolaProduk() {
+      const container = document.getElementById('kelola-produk-list');
+      if (!container) return;
+      container.innerHTML = state.produk.map(p => `
+        <div class="border border-slate-200 rounded-xl p-3.5 flex items-center justify-between gap-2 bg-slate-50/70">
+          <div>
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-600">${p.kategori}</span>
+            <h4 class="font-bold text-sm text-slate-900 mt-1">${p.nama}</h4>
+            <p class="text-xs text-slate-500">${formatRp(p.harga)} • Stok: <b class="${p.stok < 5 ? 'text-rose-600' : 'text-emerald-700'}">${p.stok}</b></p>
+          </div>
+          <button onclick="quickRestokProduk('${p.id}', 10)" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-xs font-bold shrink-0">
+            +10 Stok
+          </button>
+        </div>
+      `).join('');
+    }
+
+    async function quickRestokProduk(idProduk, tambah) {
+      if (GAS_WEB_APP_URL) {
+        try {
+          const res = await fetch(GAS_WEB_APP_URL, {
+            method: 'POST',
+            body: JSON.stringify({ action: 'update_produk', id: idProduk, tambahStok: tambah })
+          });
+          const json = await res.json();
+          if (json.status === 'success') {
+            playFeedback('success');
+            showToast(json.message, 'success');
+            await syncData(true);
+          } else {
+            showToast(json.message, 'error');
+          }
+        } catch (err) {
+          showToast('Gagal memperbarui stok ke server.', 'error');
+        }
+        return;
+      }
+      const p = state.produk.find(item => item.id === idProduk);
+      if (p) {
+        p.stok += tambah;
+        playFeedback('success');
+        showToast(`Stok ${p.nama} ditambah +${tambah} (Total: ${p.stok})`);
+        renderAll();
+      }
+    }
+
+    // ==================== KARTU BARCODE SISWA ELEGAN & CETAK PER KARTU ====================
+    function buildLuxuryCardHTML(s, isPrintMode = false) {
+      const svgId = isPrintMode ? `barcode-print-${s.nis}` : `barcode-${s.nis}`;
+      return `
+        <div class="luxury-card-bg rounded-3xl p-5 text-white shadow-xl border border-amber-400/30 relative overflow-hidden flex flex-col justify-between gap-4">
+          <!-- Dekorasi Cahaya Emas Halus -->
+          <div class="absolute -right-8 -top-8 w-32 h-32 rounded-full bg-amber-400/10 blur-xl pointer-events-none"></div>
+          <div class="absolute -left-8 -bottom-8 w-28 h-28 rounded-full bg-emerald-400/10 blur-xl pointer-events-none"></div>
+
+          <!-- Header Kartu -->
+          <div class="flex items-start justify-between gap-2 relative z-10">
+            <div class="flex items-center gap-2.5">
+              <div class="w-9 h-9 rounded-xl bg-amber-400/20 border border-amber-300/40 flex items-center justify-center text-amber-300 font-black text-sm">
+                SC
+              </div>
+              <div>
+                <span class="text-[10px] uppercase tracking-[0.2em] text-amber-300 font-bold block">SmartCanteen Card</span>
+                <span class="text-[11px] text-emerald-100/80">Kartu Transaksi Cashless Siswa</span>
+              </div>
+            </div>
+            <span class="px-2.5 py-1 rounded-lg bg-white/15 backdrop-blur-sm border border-white/20 text-xs font-extrabold tracking-wide text-amber-200">
+              ${s.kelas}
+            </span>
+          </div>
+
+          <!-- Identitas Siswa -->
+          <div class="relative z-10 pt-1">
+            <span class="text-[10px] uppercase tracking-wider text-emerald-200/75 block">Nama Pemegang Kartu</span>
+            <h3 class="text-lg font-black tracking-tight text-white leading-snug mt-0.5">${s.nama}</h3>
+            <div class="flex items-center justify-between mt-2 text-xs">
+              <span class="font-mono text-amber-200/90 font-semibold">ID: ${s.nis}</span>
+              <span class="text-emerald-100/90">Saldo: <b class="text-amber-300">${formatRp(s.saldo)}</b></span>
+            </div>
+          </div>
+
+          <!-- Kotak Barcode Putih Kontras Tinggi (Mudah Di-scan Kamera & Scanner USB) -->
+          <div class="bg-white rounded-2xl p-3 flex flex-col items-center justify-center shadow-inner relative z-10">
+            <svg id="${svgId}" class="w-full max-h-16"></svg>
+          </div>
+        </div>
+      `;
+    }
+
     function renderKartuSiswa() {
       const grid = document.getElementById('kartu-siswa-grid');
-      grid.innerHTML = state.siswa.map(s => `
-        <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm flex flex-col">
-          <div class="bg-gradient-to-r from-emerald-600 to-teal-600 p-4 text-white flex justify-between items-center">
-            <div>
-              <span class="text-[10px] uppercase tracking-widest opacity-80 block">Kartu Kantin Digital</span>
-              <h3 class="font-extrabold text-base">${s.nama}</h3>
-            </div>
-            <span class="text-xs font-bold bg-white/20 px-2.5 py-1 rounded-lg">${s.kelas}</span>
-          </div>
-          <div class="p-4 flex flex-col items-center justify-center bg-white gap-2">
-            <svg id="barcode-${s.nis}" class="w-full max-h-20"></svg>
-            <span class="text-xs text-slate-500">Saldo aktif: <b class="text-slate-900">${formatRp(s.saldo)}</b></span>
-          </div>
+      const query = (document.getElementById('search-kartu-siswa')?.value || '').toLowerCase();
+      const filtered = state.siswa.filter(s =>
+        s.nama.toLowerCase().includes(query) ||
+        String(s.nis).toLowerCase().includes(query) ||
+        String(s.kelas).toLowerCase().includes(query)
+      );
+
+      if (filtered.length === 0) {
+        grid.innerHTML = `<div class="col-span-full text-center py-12 bg-white rounded-2xl border border-slate-200 text-slate-400 text-sm">Data siswa tidak ditemukan</div>`;
+        return;
+      }
+
+      grid.innerHTML = filtered.map(s => `
+        <div class="flex flex-col gap-2.5">
+          ${buildLuxuryCardHTML(s, false)}
+          <button onclick="printSingleStudentCard('${s.nis}')" class="no-print w-full py-2.5 px-4 rounded-xl bg-white hover:bg-slate-900 text-slate-800 hover:text-white border border-slate-200 font-bold text-xs shadow-sm transition-all flex items-center justify-center gap-2">
+            <i data-lucide="printer" class="w-4 h-4"></i> Cetak Kartu Ini (${s.nama.split(' ')[0]})
+          </button>
         </div>
       `).join('');
 
-      state.siswa.forEach(s => {
+      filtered.forEach(s => {
         try {
           JsBarcode(`#barcode-${s.nis}`, s.nis, {
             format: "CODE128",
             lineColor: "#0f172a",
             width: 2,
-            height: 48,
+            height: 44,
             displayValue: true,
-            fontSize: 13
+            fontSize: 12,
+            fontOptions: "bold"
           });
         } catch (e) {}
       });
+      lucide.createIcons();
+    }
+
+    function printSingleStudentCard(nis) {
+      const siswa = state.siswa.find(s => String(s.nis) === String(nis));
+      if (!siswa) return;
+
+      const printArea = document.getElementById('print-area-single');
+      printArea.innerHTML = buildLuxuryCardHTML(siswa, true);
+      printArea.classList.remove('hidden');
+      document.body.classList.remove('print-all-cards');
+
+      try {
+        JsBarcode(`#barcode-print-${siswa.nis}`, siswa.nis, {
+          format: "CODE128",
+          lineColor: "#0f172a",
+          width: 2,
+          height: 48,
+          displayValue: true,
+          fontSize: 13,
+          fontOptions: "bold"
+        });
+      } catch (e) {}
+
+      setTimeout(() => {
+        window.print();
+        printArea.classList.add('hidden');
+      }, 200);
+    }
+
+    function printAllStudentCards() {
+      document.getElementById('print-area-single').classList.add('hidden');
+      document.body.classList.add('print-all-cards');
+      setTimeout(() => {
+        window.print();
+        document.body.classList.remove('print-all-cards');
+      }, 200);
+    }
+
+    // ==================== TARIK DANA PETUGAS KANTIN ====================
+    function getRingkasanKasKantin() {
+      let totalOmzet = 0;
+      let sudahTarik = 0;
+      state.transaksi.forEach(t => {
+        if (t.tipe === 'BELANJA') totalOmzet += Number(t.nominal) || 0;
+        if (t.tipe === 'TARIK_DANA') sudahTarik += Number(t.nominal) || 0;
+      });
+      return {
+        totalOmzet,
+        sudahTarik,
+        tersedia: Math.max(0, totalOmzet - sudahTarik)
+      };
+    }
+
+    function setTarikSemuaKas() {
+      const kas = getRingkasanKasKantin();
+      document.getElementById('tarik-nominal').value = kas.tersedia;
+    }
+
+    function renderTarikDana() {
+      const kas = getRingkasanKasKantin();
+      document.getElementById('kas-total-omzet').textContent = formatRp(kas.totalOmzet);
+      document.getElementById('kas-sudah-tarik').textContent = formatRp(kas.sudahTarik);
+      document.getElementById('kas-tersedia').textContent = formatRp(kas.tersedia);
+
+      const listContainer = document.getElementById('riwayat-tarik-list');
+      const daftarTarik = state.transaksi.filter(t => t.tipe === 'TARIK_DANA');
+
+      if (daftarTarik.length === 0) {
+        listContainer.innerHTML = `<div class="text-center py-12 text-slate-400 text-sm">Belum ada riwayat penarikan dana petugas</div>`;
+        return;
+      }
+
+      listContainer.innerHTML = daftarTarik.map(t => `
+        <div class="p-4 flex items-center justify-between gap-3 hover:bg-slate-50">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-extrabold">PENCAIRAN</span>
+              <span class="text-xs text-slate-400">${t.waktu}</span>
+            </div>
+            <h4 class="font-bold text-slate-900 text-sm mt-1">${t.namaSiswa}</h4>
+            <p class="text-xs text-slate-500 mt-0.5">${t.keterangan}</p>
+          </div>
+          <div class="text-right shrink-0">
+            <span class="font-black text-amber-600 text-sm sm:text-base">-${formatRp(t.nominal)}</span>
+            <span class="block text-[10px] font-mono text-slate-400">${t.id}</span>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function handleTarikDana(e) {
+      e.preventDefault();
+      const namaPetugas = document.getElementById('tarik-nama-petugas').value.trim();
+      const nominal = Number(document.getElementById('tarik-nominal').value) || 0;
+      const catatan = document.getElementById('tarik-catatan').value.trim() || 'Pencairan tunai hasil penjualan kantin';
+      const kas = getRingkasanKasKantin();
+
+      if (!namaPetugas || nominal <= 0) {
+        playFeedback('error');
+        showToast('Isi nama petugas dan nominal penarikan yang valid!', 'error');
+        return;
+      }
+
+      if (nominal > kas.tersedia) {
+        playFeedback('error');
+        showToast(`Saldo kas tersedia hanya ${formatRp(kas.tersedia)}!`, 'error');
+        return;
+      }
+
+      const btn = document.getElementById('btn-submit-tarik');
+      btn.disabled = true;
+      btn.textContent = 'Memproses Pencairan...';
+
+      if (GAS_WEB_APP_URL) {
+        try {
+          const res = await fetch(GAS_WEB_APP_URL, {
+            method: 'POST',
+            body: JSON.stringify({
+              action: 'tarik_dana',
+              namaPetugas,
+              nominal,
+              catatan
+            })
+          });
+          const json = await res.json();
+          if (json.status === 'success') {
+            playFeedback('success');
+            showToast(json.message, 'success');
+            e.target.reset();
+            await syncData(true);
+            renderTarikDana();
+          } else {
+            playFeedback('error');
+            showToast(json.message, 'error');
+          }
+        } catch (err) {
+          playFeedback('error');
+          showToast('Gagal mencatat penarikan dana ke server.', 'error');
+        } finally {
+          btn.disabled = false;
+          btn.innerHTML = `<i data-lucide="arrow-up-right" class="w-4 h-4"></i> Proses Pencairan Dana`;
+          lucide.createIcons();
+        }
+        return;
+      }
+
+      state.transaksi.unshift({
+        id: 'WD-' + Math.floor(100000 + Math.random() * 900000),
+        waktu: new Date().toLocaleString('id-ID', { dateStyle: 'short', timeStyle: 'short' }),
+        nis: 'PETUGAS',
+        namaSiswa: namaPetugas,
+        tipe: 'TARIK_DANA',
+        nominal: nominal,
+        keterangan: catatan
+      });
+      playFeedback('success');
+      showToast(`Penarikan dana ${formatRp(nominal)} oleh ${namaPetugas} berhasil!`);
+      e.target.reset();
+      renderAll();
+      btn.disabled = false;
+      btn.innerHTML = `<i data-lucide="arrow-up-right" class="w-4 h-4"></i> Proses Pencairan Dana`;
+      lucide.createIcons();
     }
 
     // ==================== RIWAYAT TRANSAKSI (RAPI DI HP & KOMPUTER) ====================
@@ -1376,13 +1769,16 @@
 
       let totalBelanja = 0;
       let totalTopup = 0;
+      let totalTarik = 0;
       state.transaksi.forEach(t => {
         if (t.tipe === 'TOPUP') totalTopup += Number(t.nominal) || 0;
+        else if (t.tipe === 'TARIK_DANA') totalTarik += Number(t.nominal) || 0;
         else totalBelanja += Number(t.nominal) || 0;
       });
 
       document.getElementById('stat-total-belanja').textContent = formatRp(totalBelanja);
       document.getElementById('stat-total-topup').textContent = formatRp(totalTopup);
+      document.getElementById('stat-total-tarik').textContent = formatRp(totalTarik);
       document.getElementById('riwayat-count').textContent = `${state.transaksi.length} Trx`;
 
       const filtered = state.transaksi.filter(t => {
@@ -1400,19 +1796,27 @@
       // 1. Render Kartu Rapi untuk HP
       mobileList.innerHTML = filtered.map((t) => {
         const isTopup = t.tipe === 'TOPUP';
+        const isTarik = t.tipe === 'TARIK_DANA';
+        const badgeStyle = isTopup
+          ? 'bg-blue-100 text-blue-700'
+          : isTarik
+          ? 'bg-purple-100 text-purple-700'
+          : 'bg-amber-100 text-amber-800';
+        const badgeLabel = isTopup ? 'TOP-UP' : isTarik ? 'TARIK DANA' : 'BELANJA';
+
         return `
           <div class="p-4 flex flex-col gap-2 bg-white hover:bg-slate-50">
             <div class="flex items-start justify-between gap-2">
               <div>
                 <div class="flex items-center gap-1.5">
-                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-md ${isTopup ? 'bg-blue-100 text-blue-700' : 'bg-amber-100 text-amber-800'}">
-                    ${isTopup ? 'TOP-UP' : 'BELANJA'}
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-md ${badgeStyle}">
+                    ${badgeLabel}
                   </span>
                   <span class="text-[11px] text-slate-400 font-medium">${t.waktu}</span>
                 </div>
                 <h4 class="font-extrabold text-slate-900 text-sm mt-1">${t.namaSiswa} <span class="text-xs font-mono font-normal text-slate-400">(${t.nis})</span></h4>
               </div>
-              <span class="font-black text-sm whitespace-nowrap ${isTopup ? 'text-emerald-600' : 'text-rose-600'}">
+              <span class="font-black text-sm whitespace-nowrap ${isTopup ? 'text-emerald-600' : isTarik ? 'text-purple-600' : 'text-rose-600'}">
                 ${isTopup ? '+' : '-'}${formatRp(t.nominal)}
               </span>
             </div>
@@ -1426,6 +1830,14 @@
       // 2. Render Tabel Lengkap untuk Komputer
       tbody.innerHTML = filtered.map((t, idx) => {
         const isTopup = t.tipe === 'TOPUP';
+        const isTarik = t.tipe === 'TARIK_DANA';
+        const badgeStyle = isTopup
+          ? 'bg-blue-50 text-blue-700'
+          : isTarik
+          ? 'bg-purple-50 text-purple-700'
+          : 'bg-amber-50 text-amber-800';
+        const badgeLabel = isTopup ? 'TOP-UP SALDO' : isTarik ? 'TARIK DANA PETUGAS' : 'BELANJA';
+
         return `
           <tr class="hover:bg-slate-50 transition-colors">
             <td class="py-3.5 px-4">
@@ -1434,20 +1846,47 @@
             </td>
             <td class="py-3.5 px-4">
               <div class="font-bold text-slate-900">${t.namaSiswa}</div>
-              <div class="text-xs text-slate-500 font-mono">NIS: ${t.nis}</div>
+              <div class="text-xs text-slate-500 font-mono">${t.nis}</div>
             </td>
             <td class="py-3.5 px-4">
-              <span class="px-2.5 py-1 rounded-full text-[11px] font-extrabold ${isTopup ? 'bg-blue-50 text-blue-700' : 'bg-amber-50 text-amber-800'}">
-                ${isTopup ? 'TOP-UP SALDO' : 'BELANJA'}
+              <span class="px-2.5 py-1 rounded-full text-[11px] font-extrabold ${badgeStyle}">
+                ${badgeLabel}
               </span>
             </td>
             <td class="py-3.5 px-4 text-xs text-slate-600 max-w-xs">${t.keterangan}</td>
-            <td class="py-3.5 px-4 text-right font-black ${isTopup ? 'text-emerald-600' : 'text-rose-600'}">
+            <td class="py-3.5 px-4 text-right font-black ${isTopup ? 'text-emerald-600' : isTarik ? 'text-purple-600' : 'text-rose-600'}">
               ${isTopup ? '+' : '-'}${formatRp(t.nominal)}
             </td>
           </tr>
         `;
       }).join('');
+    }
+
+    function exportRiwayatCSV() {
+      if (!state.transaksi.length) {
+        showToast('Belum ada data transaksi untuk diunduh.', 'error');
+        return;
+      }
+      const rows = [
+        ['ID_Transaksi', 'Waktu', 'NIS_Kode', 'Nama', 'Tipe', 'Nominal', 'Keterangan'],
+        ...state.transaksi.map(t => [
+          t.id,
+          t.waktu,
+          t.nis,
+          `"${String(t.namaSiswa).replace(/"/g, '""')}"`,
+          t.tipe,
+          t.nominal,
+          `"${String(t.keterangan).replace(/"/g, '""')}"`
+        ])
+      ];
+      const csvContent = 'data:text/csv;charset=utf-8,' + rows.map(e => e.join(',')).join('\n');
+      const link = document.createElement('a');
+      link.setAttribute('href', encodeURI(csvContent));
+      link.setAttribute('download', `Laporan_Kantin_${new Date().toISOString().slice(0, 10)}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      showToast('File laporan CSV berhasil diunduh!');
     }
 
     // ==================== MODAL PENGATURAN API ====================
